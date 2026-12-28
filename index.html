@@ -209,6 +209,7 @@ async function submitWithReceipt(url, payload) {
   if (!health?.ok || health?.supportsReceipts !== true) throw new Error('Usługa formularza jest nieaktualna lub chwilowo niedostępna. Spróbuj ponownie później.');
   if (health.supportsEditableHtml === true && payload.formType === 'review') {
     payload.editableHtml = await editableReviewHtml();
+    payload.editableHtmlFileName = reviewFileName('HTML').replace(/\.png$/, '.html');
   }
   setStatus('Wysyłam opinię…');
   await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
