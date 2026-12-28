@@ -122,7 +122,7 @@
       <div class="actions">
         <div id="avatar-status" role="status"></div>
         <button class="action" id="avatar-retry" type="button" onclick="preloadDefaultAvatars()" hidden>Spróbuj ponownie</button>
-        <button class="action" id="download-review-zip" type="button" onclick="downloadPngs()">Pobierz ZIP</button>
+
         <button disabled class="action primary" id="send-button" type="button" onclick="sendReview()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14l11-11"></path><path d="M21 3l-6.5 18a.55.55 0 0 1-1 0l-3.5-7l-7-3.5a.55.55 0 0 1 0-1z"></path></svg><span>WYŚLIJ OPINIĘ</span></button>
         <div class="privacy wide"><strong>Informacja o prywatności:</strong> administratorem danych jest Tomasz Czerniuk, kontakt: tomaszczerniuk@gmail.com. Dane zostaną użyte do przyjęcia opinii, kontaktu w jej sprawie oraz — wyłącznie po zaznaczeniu dobrowolnej zgody — do publikacji. Formularz przekazuje dane przez Google Apps Script i usługę pocztową Google. Masz prawo dostępu, poprawienia i usunięcia danych, ograniczenia przetwarzania, wycofania zgody oraz złożenia skargi do Prezesa UODO. Wycofanie zgody nie wpływa na zgodność wcześniejszego przetwarzania.</div>
       </div>
@@ -501,7 +501,6 @@ function renderBothReviews(){drawCropEditor();return{light:renderReviewTheme('li
 
 function safeReviewFilePart(value,fallback){return String(value||'').replace(/[<>:"/\\|?*\u0000-\u001F]/g,'').replace(/\s+/g,' ').trim().replace(/[. ]+$/g,'').slice(0,80)||fallback;}
 function reviewFileName(variant='jasna'){const product=safeReviewFilePart($('product').value,'PRODUKT').toLocaleUpperCase('pl-PL');const name=safeReviewFilePart($('name').value,'Klient');const color=variant==='ciemna'?'Ciemna':'Jasna';return `${product} - ${name} - ${color}.png`;}
-function triggerPngDownload(canvas,fileName){const link=document.createElement('a');link.download=fileName;link.href=canvas.toDataURL('image/png');link.click();}
 async function loadReviewFonts() {
   const fonts = await Promise.all([600, 800].map(weight =>
     document.fonts.load(`${weight} 32px "Open Sans"`, 'Zażółć gęślą jaźń')
@@ -604,50 +603,6 @@ function runEditableReview() {
   };
 }
 
-function reviewZip(files) {
-  const encoder = new TextEncoder();
-  const local = [], central = [];
-  let offset = 0, directorySize = 0;
-  const header = size => { const bytes = new Uint8Array(size); return [bytes, new DataView(bytes.buffer)]; };
-  function checksum(bytes) {
-    let crc = ~0;
-    for (const byte of bytes) {
-      crc ^= byte;
-      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-    }
-    return ~crc >>> 0;
-  }
-  for (const [filename, data] of files) {
-    const name = encoder.encode(filename), crc = checksum(data);
-    const [lh, l] = header(30), [ch, c] = header(46);
-    l.setUint32(0,0x04034b50,true); l.setUint16(4,20,true); l.setUint16(6,0x800,true);
-    l.setUint32(14,crc,true); l.setUint32(18,data.length,true); l.setUint32(22,data.length,true); l.setUint16(26,name.length,true);
-    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x800,true);
-    c.setUint32(16,crc,true); c.setUint32(20,data.length,true); c.setUint32(24,data.length,true); c.setUint16(28,name.length,true); c.setUint32(42,offset,true);
-    local.push(lh,name,data); central.push(ch,name);
-    offset += lh.length + name.length + data.length; directorySize += ch.length + name.length;
-  }
-  const [end, e] = header(22);
-  e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true);
-  e.setUint32(12,directorySize,true); e.setUint32(16,offset,true);
-  return new Blob([...local,...central,end], {type:'application/zip'});
-}
-
-async function downloadPngs() {
-  if (!await prepareReviewExport()) return;
-  const rendered = renderBothReviews();
-  const bytes = canvas => Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]), ch => ch.charCodeAt(0));
-  const zip = reviewZip([
-    [reviewFileName('jasna'), bytes(rendered.light)],
-    [reviewFileName('ciemna'), bytes(rendered.dark)],
-    ['opinia-edytowalna.html', new TextEncoder().encode(editableReviewHtml())]
-  ]);
-  const url = URL.createObjectURL(zip);
-  const link = document.createElement('a');
-  link.href = url; link.download = 'opinia.zip'; link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  setStatus('Pobrano ZIP z dwiema grafikami i edytowalnym HTML.');
-}
 
 
 function validateForm() {
