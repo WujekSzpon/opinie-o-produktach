@@ -11,22 +11,22 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
  .star{color:#eda52b}
   .review-details { --control-height: 38px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
-  .review-identity { display: grid; gap: 12px; }
   .review-details #name, .review-photo .avatar-choice label, .review-photo .file-button { box-sizing: border-box; height: var(--control-height); }
   .review-photo .avatar-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 10px; }
   .review-photo .avatar-choice label { justify-content: center; margin: 0; }
   .review-photo .avatar-choice input { width: auto; margin: 0; }
   .review-photo .file-button { width: 100%; }
   @media (max-width: 520px) { .review-details { grid-template-columns: minmax(0, 1fr); } }
-  .review-identity .stars { min-height: var(--control-height); align-items: center; }
+  .review-details .stars { min-height: var(--control-height); align-items: center; }
   .review-photo #avatar-fallback-controls { width: 100%; }
   .review-photo .avatar-choice { margin-bottom: 0; }
-  .review-identity .field > label,
-  .review-identity .field-title,
+  .review-details .field > label,
+  .review-details .field-title,
   .review-photo > label { line-height: 16px; }
-  @media (min-width: 521px) {
-    .review-photo { padding-top: calc(16px + 5px + var(--control-height) + 12px); }
-  }
+  .review-avatars { align-self: end; }
+  .review-photo-editor { grid-column: 2; }
+  .review-photo-editor:not(:has(.crop-shell.open)) { display: none; }
+  @media(max-width:520px) { .review-photo-editor { grid-column: 1; } }
 </style>
 <style>
 .workspace{display:block}.form-column{min-width:0}.form-column>.panel{margin:0}.avatar-choice{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.avatar-choice label{display:flex;align-items:center;gap:6px;border:1px solid #383838;border-radius:7px;background:#111;padding:7px 10px;color:#bbb;font-size:10.5px;font-weight:700;cursor:pointer}.avatar-choice input{accent-color:#ffcc00}.action.primary{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dual-preview{display:grid;grid-template-columns:1fr 1fr;gap:10px}.preview-variant{min-width:0}.preview-variant-title{font-size:11px;color:#aaa;font-weight:800;margin:0 0 6px;text-transform:uppercase;letter-spacing:.08em}
@@ -49,25 +49,14 @@
       <div class="grid">
         <div class="field wide"><label for="product">Produkt lub usługa</label><select id="product" aria-describedby="product-source" required><option value="" selected disabled>Wybierz produkt lub usługę</option><option>Najlepsze Polskie Riffy</option><option>Gitarowe Ćwiczenia</option><option>Teoria Muzyki</option><option>Bicia Akordowe</option><option>Schematy skal na gryfie</option><option>Schematy tonacji na gryfie</option><option>Interwały na gryfie „w pigułce”</option><option>20 Zagrywek Blues-Moll</option><option>Świąteczne Opracowania na gitarę</option></select><div class="crop-help" id="product-source">Lista aktualizuje się automatycznie z pliku umieszczonego na GitHubie.</div></div>
         <div class="review-details wide">
-          <div class="review-identity">
-        <div class="field"><label for="name">Imię lub podpis</label><input id="name" maxlength="40" autocomplete="name" placeholder="np. Jan Kowalski" required></div>
-        <div class="field"><span class="field-title">Ocena produktu</span><div class="stars" id="stars" role="radiogroup" aria-label="Ocena od 1 do 5 gwiazdek"></div></div>
-          </div>
-
-        <div class="field review-photo">
-          <label for="photo">Zdjęcie <span class="optional">(opcjonalnie)</span></label>
-          <div class="photo-area">
-            <input id="photo" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-            <button class="file-button" type="button" onclick="document.getElementById('photo').click()">WYBIERZ ZDJĘCIE</button>
-          <div id="avatar-fallback-controls">
-          <div class="avatar-choice" role="group" aria-label="Domyślny awatar, jeśli nie dodasz zdjęcia"><label><input type="radio" name="default-avatar" value="male" checked> Avatar męski</label><label><input type="radio" name="default-avatar" value="female"> Avatar damski</label></div></div>
-            <button class="file-button" id="remove-photo" type="button" onclick="removePhoto()" hidden>USUŃ ZDJĘCIE</button>
+          <div class="field"><label for="name">Imię lub podpis</label><input id="name" maxlength="40" autocomplete="name" placeholder="np. Jan Kowalski" required></div>
+          <div class="field review-photo"><label for="photo">Zdjęcie <span class="optional">(opcjonalnie)</span></label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="file-button" type="button" onclick="document.getElementById('photo').click()">WYBIERZ ZDJĘCIE</button></div>
+          <div class="field review-rating"><span class="field-title">Ocena produktu</span><div class="stars" id="stars" role="radiogroup" aria-label="Ocena od 1 do 5 gwiazdek"></div></div>
+          <div class="field review-photo review-avatars"><div id="avatar-fallback-controls">
+          <div class="avatar-choice" role="group" aria-label="Domyślny awatar, jeśli nie dodasz zdjęcia"><label><input type="radio" name="default-avatar" value="male" checked> Avatar męski</label><label><input type="radio" name="default-avatar" value="female"> Avatar damski</label></div></div></div>
+          <div class="review-photo photo-area review-photo-editor"><button class="file-button" id="remove-photo" type="button" onclick="removePhoto()" hidden>USUŃ ZDJĘCIE</button>
             <div class="crop-shell" id="crop-shell"><canvas class="crop-canvas" id="crop-canvas" width="340" height="340" aria-label="Edytor kadru zdjęcia"></canvas></div>
-            <div class="crop-settings" id="crop-settings" hidden><label for="zoom">Powiększenie: <span id="zoom-value">100%</span></label><input id="zoom" type="range" min="1" max="3" step="0.01" value="1"><div class="crop-help">Przeciągnij zdjęcie palcem lub myszą, aby ustawić twarz. Suwak pozwala zmienić powiększenie.</div><div class="crop-actions"><button class="small-button" type="button" onclick="centerPhoto()">WYCENTRUJ ZDJĘCIE</button></div></div>
-          </div>
-        </div>
-
-
+            <div class="crop-settings" id="crop-settings" hidden><label for="zoom">Powiększenie: <span id="zoom-value">100%</span></label><input id="zoom" type="range" min="1" max="3" step="0.01" value="1"><div class="crop-help">Przeciągnij zdjęcie palcem lub myszą, aby ustawić twarz. Suwak pozwala zmienić powiększenie.</div><div class="crop-actions"><button class="small-button" type="button" onclick="centerPhoto()">WYCENTRUJ ZDJĘCIE</button></div></div></div>
         </div>
         <div class="field wide"><label for="review">Krótka opinia</label><div id="review-guidance" style="margin:4px 0 8px;color:#aaa;font-size:12px;line-height:1.45;">Możesz polecić produkt innym gitarzystom lub powiedzieć mi, co warto w nim poprawić.</div><textarea id="review" maxlength="400" placeholder="Napisz swoją opinię…" required></textarea><div class="counter-row"><span class="length-suggestion">Dla najlepszej czytelności sugerujemy nie więcej niż 200 znaków.</span><span class="counter" id="counter">0 / 400</span></div><div class="preview-wrap"><div class="preview-title">Podgląd jasnej i ciemnej wersji opinii</div><div class="dual-preview"><div class="preview-variant"><div class="preview-variant-title">Wersja jasna</div><div class="preview-surface"><canvas id="output-light" width="1024" height="576" aria-label="Jasna wersja wygenerowanej opinii"></canvas></div></div><div class="preview-variant"><div class="preview-variant-title">Wersja ciemna</div><div class="preview-surface"><canvas id="output-dark" width="1024" height="576" aria-label="Ciemna wersja wygenerowanej opinii"></canvas></div></div></div></div></div>
 
