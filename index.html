@@ -512,7 +512,7 @@ function renderReviewTheme(theme,canvas){return renderReviewTemplate(theme==='li
 function renderBothReviews(){drawCropEditor();return{light:renderReviewTheme('light',$('output-light')),dark:renderReviewTheme('dark',$('output-dark'))};}
 
 function safeReviewFilePart(value,fallback){return String(value||'').replace(/[<>:"/\\|?*\u0000-\u001F]/g,'').replace(/\s+/g,' ').trim().replace(/[. ]+$/g,'').slice(0,80)||fallback;}
-function reviewFileName(variant='jasna'){const product=safeReviewFilePart($('product').value,'PRODUKT').toLocaleUpperCase('pl-PL');const name=safeReviewFilePart($('name').value,'Klient');const color=variant==='ciemna'?'Ciemna':'Jasna';return `${product} - ${name} - ${color}.png`;}
+function reviewFileName(variant='jasna'){const product=safeReviewFilePart($('product').value,'PRODUKT').toLocaleUpperCase('pl-PL');const name=safeReviewFilePart($('name').value,'Klient');const color=variant==='HTML'?'HTML':variant==='ciemna'?'Ciemna':'Jasna';return `${product} - ${name} - ${color}.png`;}
 async function loadReviewFonts() {
   const fonts = await Promise.all([600, 800].map(weight =>
     document.fonts.load(`${weight} 32px "Open Sans"`, 'Zażółć gęślą jaźń')
