@@ -208,7 +208,7 @@ async function submitWithReceipt(url, payload) {
   const health = await jsonpRequest(url, {action:'health', token:FORM_TOKEN}, 8000);
   if (!health?.ok || health?.supportsReceipts !== true) throw new Error('Usługa formularza jest nieaktualna lub chwilowo niedostępna. Spróbuj ponownie później.');
   if (health.supportsEditableHtml === true && payload.formType === 'review') {
-    payload.editableHtml = editableReviewHtml();
+    payload.editableHtml = await editableReviewHtml();
   }
   setStatus('Wysyłam opinię…');
   await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
@@ -442,21 +442,25 @@ function fitReviewText(ctx, text, maxWidth, maxHeight, maxFont, lineRatio) {
   return {size: 1, lines: [], lineHeight: lineRatio};
 }
 
-function renderReviewTemplate(templateId,canvas,thumbnail=false) {
+function renderReviewTemplate(templateId,canvas,options={}) {
   const reviewInput = $('review').value.trim();
-  const base = calibration;
-  const expand = Array.from(reviewInput).length > 150;
+  const base = options.calibration || calibration;
+  const fontFamily = options.fontFamily || "'Open Sans',Arial,sans-serif";
+  const textWeight = options.boldRange ? 800 : 600;
+  const expand = options.expand || Array.from(reviewInput).length > 150;
   const measure = canvas.getContext('2d');
   let largeText = null;
   let extraHeight = 0;
   if (expand) {
-    measure.font = `600 ${base.reviewMaxFont}px 'Open Sans',Arial,sans-serif`;
+    measure.font = `${textWeight} ${base.reviewMaxFont}px ${fontFamily}`;
     const lines = wrapText(measure, reviewInput, base.reviewWidth);
     const lineHeight = base.reviewMaxFont * base.lineHeight / 100;
     largeText = {size: base.reviewMaxFont, lines, lineHeight};
     extraHeight = Math.max(0, Math.ceil(lines.length * lineHeight - base.reviewHeight));
   }
-  const height = 576 + extraHeight;
+  const height = 576 + (base.cardH - calibration.cardH) + extraHeight;
+  const width = 1024 + base.cardW - calibration.cardW;
+  if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const template=getTemplate(templateId),ctx=canvas.getContext('2d'),c={...base,cardH:base.cardH+extraHeight,starsY:base.starsY+extraHeight},dark=template.theme==='dark',glow=c.glow/100,shiftX=c.groupX||0;ctx.clearRect(0,0,canvas.width,canvas.height);
   const cardX=c.cardX+shiftX,avatarX=c.avatarX+shiftX,contentX=c.contentX+shiftX,productX=c.productX+shiftX,starsX=c.starsX+shiftX;
@@ -465,9 +469,16 @@ function renderReviewTemplate(templateId,canvas,thumbnail=false) {
   const avatarCenterX=avatarX+c.avatarSize/2,avatarCenterY=c.avatarY+c.avatarSize/2;
   ctx.save();ctx.shadowColor=dark?template.accent:'rgba(0,0,0,.24)';ctx.shadowBlur=(dark?22:15)*glow;ctx.fillStyle=template.muted;ctx.beginPath();ctx.arc(avatarCenterX,avatarCenterY,c.avatarSize/2+c.avatarHalo,0,Math.PI*2);ctx.fill();ctx.strokeStyle=template.accent;ctx.lineWidth=4;ctx.stroke();ctx.restore();drawPhoto(ctx,avatarX,c.avatarY,c.avatarSize);
   const name=$('name').value.trim()||'Twój podpis',product=$('product').value,review=$('review').value.trim()||'Tutaj pojawi się Twoja opinia o produkcie.';
-  ctx.fillStyle=template.text;ctx.font=`800 ${c.nameSize}px 'Open Sans',Arial,sans-serif`;ctx.fillText(name,contentX,c.nameY);
-  let productSize=c.productSize;while(productSize>18){ctx.font=`800 ${productSize}px 'Open Sans',Arial,sans-serif`;if(productX+ctx.measureText(product).width<=cardX+c.cardW-28)break;productSize--;}ctx.fillStyle=dark?template.accent:'#555f63';ctx.fillText(product,productX,c.productY);
-  ctx.fillStyle=template.text;const fitted=largeText || fitReviewText(ctx,review,c.reviewWidth,c.reviewHeight,c.reviewMaxFont,c.lineHeight/100);ctx.font=`600 ${fitted.size}px 'Open Sans',Arial,sans-serif`;fitted.lines.forEach((line,index)=>ctx.fillText(line,contentX,c.reviewY+index*fitted.lineHeight));
+  ctx.fillStyle=template.text;ctx.font=`800 ${c.nameSize}px ${fontFamily}`;ctx.fillText(name,contentX,c.nameY);
+  let productSize=c.productSize;while(productSize>18){ctx.font=`800 ${productSize}px ${fontFamily}`;if(productX+ctx.measureText(product).width<=cardX+c.cardW-28)break;productSize--;}ctx.fillStyle=dark?template.accent:'#555f63';ctx.fillText(product,productX,c.productY);
+  ctx.fillStyle = template.text;
+  const fitted = largeText || fitReviewText(ctx, review, c.reviewWidth, c.reviewHeight, c.reviewMaxFont, c.lineHeight/100);
+  ctx.font = `600 ${fitted.size}px ${fontFamily}`;
+  if (options.boldRange) {
+    drawMarkedReview(ctx, fitted, review, contentX, c.reviewY, fontFamily, options.boldRange);
+  } else {
+    fitted.lines.forEach((line,index) => ctx.fillText(line,contentX,c.reviewY+index*fitted.lineHeight));
+  }
   ctx.save();ctx.shadowColor=dark?template.accent:'rgba(0,0,0,.15)';ctx.shadowBlur=(dark?18:8)*glow;ctx.fillStyle=template.stars;roundedRect(ctx,starsX,c.starsY,c.starsW,c.starsH,c.starsRadius);ctx.fill();ctx.strokeStyle=template.accent;ctx.lineWidth=4;ctx.stroke();ctx.restore();
   const step = Math.min(c.starSize, (c.starsW - 16) / 5);
   const radius = Math.min(step * 0.46, (c.starsH - 12) / 2);
@@ -524,43 +535,96 @@ async function prepareReviewExport() {
 }
 
 
-function editableReviewHtml() {
-  const avatar = document.createElement('canvas');
-  avatar.width = avatar.height = 220;
-  drawPhoto(avatar.getContext('2d'), 0, 0, 220);
-  const escape = value => String(value).replace(/[&<>"']/g, ch =>
-    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  const name = escape($('name').value.trim() || 'Twój podpis');
-  const product = escape($('product').value);
-  const review = escape($('review').value.trim());
-  const stars = '★'.repeat(rating) + '☆'.repeat(5 - rating);
-  return '<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Edytor opinii</title><style>' +
-    'body{font:16px system-ui;background:#171717;color:white;margin:20px} header{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:20px}label{display:grid;gap:4px}button,input,select{font:inherit}input{width:90px}main{overflow:auto}#card{box-sizing:border-box;display:grid;grid-template-columns:clamp(72px,20%,150px) minmax(0,1fr);gap:20px;border:3px solid #148fa0;border-radius:20px;padding:24px;width:760px;min-height:320px;background:linear-gradient(120deg,#bceff4,#f4f5f5);color:#101313;font:28px Arial}#card.dark{background:linear-gradient(120deg,#18313c,#101313);color:white;border-color:#59def8}img{width:100%;border-radius:50%;align-self:center}article{display:flex;flex-direction:column;min-width:0}strong,h2{margin:0;font-size:1em}h2{opacity:.75}#quote{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;margin:14px 0;outline-offset:3px}footer{color:#eda52b;text-align:right;font-size:1.3em}</style>' +
-    '<header><label>Szerokość<input id="w" type="number" min="320" max="2000" value="760"></label><label>Min. wysokość<input id="h" type="number" min="160" max="2400" value="320"></label><label>Rozmiar czcionki<input id="size" type="number" min="12" max="100" value="28"></label><label>Krój<select id="font"><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Tahoma</option><option>Trebuchet MS</option></select></label><label>Wariant<select id="theme"><option value="">Jasny</option><option value="dark">Ciemny</option></select></label><button id="bold" type="button">Pogrub zaznaczenie</button><button id="save" type="button">Zapisz HTML</button><button id="png" type="button">Pobierz PNG</button></header>' +
-    '<main><section id="card"><img alt="Awatar" src="' + avatar.toDataURL('image/png') + '"><article><strong contenteditable="true">' + name + '</strong><h2 contenteditable="true">' + product + '</h2><div id="quote" contenteditable="true" aria-label="Treść opinii">' + review + '</div><footer>' + stars + '</footer></article></section></main><p id="status" role="status"></p>' +
-    '<script>(' + runEditableReview.toString() + ')();<' + '/script></html>';
+
+function drawMarkedReview(ctx, fitted, text, x, y, fontFamily, marked) {
+  const tokens = [...text.matchAll(/\S/g)];
+  let offset = 0;
+  fitted.lines.forEach((line, index) => {
+    let run = '', width = 0, bold = false;
+    function flush() {
+      if (!run) return;
+      ctx.font = (bold ? '800 ' : '600 ') + fitted.size + 'px ' + fontFamily;
+      ctx.fillText(run, x + width, y + index * fitted.lineHeight);
+      width += ctx.measureText(run).width;
+      run = '';
+    }
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      const position = char === ' ' ? (tokens[offset]?.index ?? text.length) - 1 : tokens[offset++]?.index;
+      const weight = position >= marked[0] && position < marked[1];
+      if (run && weight !== bold) flush();
+      bold = weight;
+      run += char;
+    }
+    flush();
+  });
 }
 
-function runEditableReview() {
-  const get = id => document.getElementById(id);
-  const card = get('card');
+async function editableReviewHtml() {
+  const font = await fetch('./fonts/OpenSans.ttf');
+  if (!font.ok) throw new Error('Nie udało się dołączyć czcionki do edytora opinii.');
+  const fontUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    font.blob().then(blob => reader.readAsDataURL(blob), reject);
+  });
+  const avatar = document.createElement('canvas');
+  avatar.width = avatar.height = calibration.avatarSize;
+  const avatarContext = avatar.getContext('2d');
+  const source = photoImage || defaultAvatarImages[defaultAvatarStyle];
+  const p = imagePlacement(source,0,0,avatar.width,avatar.height,photoImage?photoZoom:1,photoImage?photoOffsetX:0,photoImage?photoOffsetY:0);
+  avatarContext.drawImage(source,p.dx,p.dy,p.dw,p.dh);
+  const state = {
+    name: $('name').value, product: $('product').value, review: $('review').value,
+    rating, avatar: avatar.toDataURL('image/png'), calibration, templates: REVIEW_TEMPLATES
+  };
+  const code = [
+    roundedRect, getTemplate, wrapText, fitReviewText, drawMarkedReview,
+    renderReviewTemplate, runEditableReview
+  ].map(fn => fn.toString()).join('\n');
+  const data = JSON.stringify(state).replace(/</g,'\\u003c');
+  return '<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Edytor opinii</title><style>' +
+    '@font-face{font-family:"Open Sans";src:url("' + fontUrl + '") format("truetype");font-weight:100 900}body{font:15px system-ui;background:#171717;color:white;margin:20px} header{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}label{display:grid;gap:4px}button,input,select,textarea{font:inherit}input[type=number]{width:75px}textarea{width:min(650px,95vw);min-height:75px}canvas{display:block;max-width:100%;height:auto;background:black;margin-top:16px}</style>' +
+    '<header><label>Szerokość ramki<input id="w" type="number" min="500" max="1400"></label><label>Wysokość ramki<input id="h" type="number" min="430" max="1800"></label><label>Rozmiar czcionki<input id="size" type="number" min="16" max="72"></label><label>Krój<select id="font"><option>Open Sans</option><option>Arial</option><option>Georgia</option><option>Verdana</option></select></label><label>Wariant<select id="theme"><option value="reference-light">Jasny</option><option value="reference-dark">Ciemny</option></select></label><button id="bold" type="button">Pogrub zaznaczenie</button><button id="save" type="button">Zapisz HTML</button><button id="png" type="button">Pobierz PNG</button></header>' +
+    '<label>Treść opinii<textarea id="review"></textarea></label><input id="name" hidden><input id="product" hidden><canvas id="canvas" width="1024" height="576" aria-label="Podgląd opinii"></canvas>' +
+    '<script type="application/json" id="review-data">' + data + '<' + '/script><script>' + code +
+    '\nconst initial = JSON.parse(document.getElementById("review-data").textContent);\nconst calibration = initial.calibration, REVIEW_TEMPLATES = initial.templates, rating = initial.rating;\nconst reviewGraphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("pl",{granularity:"grapheme"}) : null;\nconst $ = id => document.getElementById(id);\nlet avatarImage;\nfunction drawPhoto(ctx,x,y,size){ctx.save();ctx.beginPath();ctx.arc(x+size/2,y+size/2,size/2,0,Math.PI*2);ctx.clip();ctx.drawImage(avatarImage,x,y,size,size);ctx.restore();}\nrunEditableReview();<' + '/script></html>';
+}
+
+async function runEditableReview() {
+  $('name').value = initial.name;
+  $('product').value = initial.product;
+  $('review').value = initial.review;
+  const settings = {w: calibration.cardW, h: calibration.cardH, size: calibration.reviewMaxFont, font:'Open Sans', theme:'reference-light', bold:null, ...initial.settings};
+  for (const id of ['w','h','size','font','theme']) $(id).value = settings[id];
+  const canvas = $('canvas');
   function layout() {
-    for (const [id, property] of [['w','width'],['h','minHeight'],['size','fontSize']]) {
-      const field = get(id);
-      card.style[property] = Math.min(+field.max, Math.max(+field.min, +field.value)) + 'px';
-    }
-    card.style.fontFamily = get('font').value;
-    card.className = get('theme').value;
+    const delta = settings.w - calibration.cardW;
+    const dy = settings.h - calibration.cardH;
+    renderReviewTemplate(settings.theme, canvas, {
+      calibration: {...calibration, cardW:settings.w, cardH:settings.h, starsX:calibration.starsX + delta, starsY:calibration.starsY + dy, reviewWidth:calibration.reviewWidth + delta, reviewHeight:calibration.reviewHeight + dy, reviewMaxFont:settings.size},
+      fontFamily: '"' + settings.font + '",Arial,sans-serif',
+      expand: settings.size !== calibration.reviewMaxFont || Boolean(settings.bold),
+      boldRange: settings.bold && settings.bold.map(value => Math.max(0,value - ($('review').value.length - $('review').value.trimStart().length)))
+    });
   }
-  document.querySelector('header').addEventListener('input', layout);
+  avatarImage = new Image();
+  avatarImage.src = initial.avatar;
+  await Promise.all([avatarImage.decode(), ...[600,800].map(w => document.fonts.load(w + ' 32px "Open Sans"'))]);
   layout();
-  get('bold').onmousedown = event => event.preventDefault();
-  get('bold').onclick = () => {
-    const selection = getSelection();
-    if (selection?.rangeCount && !selection.isCollapsed &&
-        get('quote').contains(selection.getRangeAt(0).commonAncestorContainer)) {
-      document.execCommand('bold');
-    }
+  for (const id of ['w','h','size','font','theme']) $(id).addEventListener('input', () => {
+    const element = $(id);
+    settings[id] = element.type === 'number' ? Math.min(+element.max,Math.max(+element.min,+element.value)) : element.value;
+    layout();
+  });
+  $('review').addEventListener('input', () => { settings.bold = null; layout(); });
+  $('bold').onmousedown = event => event.preventDefault();
+  $('bold').onclick = () => {
+    const {selectionStart, selectionEnd} = $('review');
+    if (selectionStart === selectionEnd) return;
+    settings.bold = settings.bold?.[0] === selectionStart && settings.bold?.[1] === selectionEnd ? null : [selectionStart, selectionEnd];
+    layout();
   };
   function download(blob, name) {
     const url = URL.createObjectURL(blob);
@@ -568,40 +632,16 @@ function runEditableReview() {
     link.href = url; link.download = name; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
-  get('save').onclick = () => {
+  $('save').onclick = () => {
     const root = document.documentElement.cloneNode(true);
-    for (const input of document.querySelectorAll('header input')) root.querySelector('#' + input.id).setAttribute('value', input.value);
-    for (const select of document.querySelectorAll('header select')) {
-      for (const [i, option] of Array.from(root.querySelector('#' + select.id).options).entries()) {
-        option.toggleAttribute('selected', i === select.selectedIndex);
-      }
-    }
-    download(new Blob(['<!doctype html>', root.outerHTML], {type:'text/html;charset=utf-8'}), 'opinia-edytowalna.html');
+    root.querySelector('#review-data').textContent = JSON.stringify({...initial, review:$('review').value, settings}).replace(/</g,'\\u003c');
+    download(new Blob(['<!doctype html>',root.outerHTML],{type:'text/html;charset=utf-8'}),'opinia-edytowalna.html');
   };
-  get('png').onclick = async () => {
-    const box = card.getBoundingClientRect();
-    const clone = card.cloneNode(true);
-    for (const [i, element] of [card, ...card.querySelectorAll('*')].entries()) {
-      const target = [clone, ...clone.querySelectorAll('*')][i];
-      const style = getComputedStyle(element);
-      for (const property of style) target.style.setProperty(property, style.getPropertyValue(property));
-      target.removeAttribute('contenteditable');
-    }
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.ceil(box.width) + '" height="' + Math.ceil(box.height) + '"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml">' + new XMLSerializer().serializeToString(clone) + '</div></foreignObject></svg>';
-    try {
-      const image = new Image();
-      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(box.width * 2); canvas.height = Math.ceil(box.height * 2);
-      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob(blob => { if (blob) download(blob, 'opinia-' + (card.className ? 'ciemna' : 'jasna') + '.png'); }, 'image/png');
-      get('status').textContent = '';
-    } catch (_) {
-      get('status').textContent = 'Nie udało się zapisać grafiki. Spróbuj w Chrome lub Edge.';
-    }
-  };
+  $('png').onclick = () => canvas.toBlob(blob => {
+    if (blob) download(blob, settings.theme === 'reference-light' ? 'opinia-jasna.png' : 'opinia-ciemna.png');
+  },'image/png');
 }
+
 
 
 
