@@ -55,7 +55,9 @@
       </div>
 
       <div class="actions">
-        <button class="action primary" id="send-button" type="button" onclick="sendReview()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14l11-11"></path><path d="M21 3l-6.5 18a.55.55 0 0 1-1 0l-3.5-7l-7-3.5a.55.55 0 0 1 0-1z"></path></svg><span>WYŚLIJ OPINIĘ</span></button>
+        <div id="avatar-status" role="status"></div>
+        <button class="action" id="avatar-retry" type="button" onclick="preloadDefaultAvatars()" hidden>Spróbuj ponownie</button>
+        <button disabled class="action primary" id="send-button" type="button" onclick="sendReview()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14l11-11"></path><path d="M21 3l-6.5 18a.55.55 0 0 1-1 0l-3.5-7l-7-3.5a.55.55 0 0 1 0-1z"></path></svg><span>WYŚLIJ OPINIĘ</span></button>
       </div>
       <div class="status" id="status" role="status" aria-live="polite"></div>
       <div class="note">Zdjęcie nie jest wymagane. Jeśli go nie dodasz, grafika otrzyma wybrany avatar gitarzysty. Jasna i ciemna wersja PNG powstają automatycznie i zostają wysłane razem z opinią.</div>
@@ -82,8 +84,8 @@ let photoOffsetY = 0;
 let dragState = null;
 let defaultAvatarStyle = 'male';
 const DEFAULT_AVATAR_URLS = Object.freeze({
-  male: 'https://raw.githubusercontent.com/WujekSzpon/wspolne-materialy/main/avatary/review-rock-avatar-female-male.jpg',
-  female: 'https://raw.githubusercontent.com/WujekSzpon/wspolne-materialy/main/avatary/review-rock-avatar-female.png'
+  male: './avatary/review-rock-avatar-female-male.jpg',
+  female: './avatary/review-rock-avatar-female.png'
 });
 const defaultAvatarImages = { male: null, female: null };
 const REVIEW_TEMPLATES = Object.freeze([
@@ -154,7 +156,8 @@ const SEND_BUTTON_CONTENT = Object.freeze({
 function setSendButtonState(state) {
   const button = $('send-button');
   button.innerHTML = SEND_BUTTON_CONTENT[state] || SEND_BUTTON_CONTENT.idle;
-  button.disabled = state !== 'idle';
+  button.dataset.state = state;
+  updateAvatarStatus();
   button.classList.toggle('sent', state === 'sent');
   button.setAttribute('aria-label', state === 'sent' ? 'Opinia wysłana' : state === 'sending' ? 'Wysyłanie opinii' : 'Wyślij opinię');
 }
@@ -276,17 +279,6 @@ function roundedRect(ctx,x,y,w,h,r) {
   ctx.beginPath();ctx.moveTo(x+radius,y);ctx.arcTo(x+w,y,x+w,y+h,radius);ctx.arcTo(x+w,y+h,x,y+h,radius);ctx.arcTo(x,y+h,x,y,radius);ctx.arcTo(x,y,x+w,y,radius);ctx.closePath();
 }
 
-function drawDefaultAvatar(ctx,x,y,size,style=defaultAvatarStyle) {
-  ctx.save();roundedRect(ctx,x,y,size,size,size/2);ctx.clip();
-  const gradient=ctx.createLinearGradient(x,y,x+size,y+size);gradient.addColorStop(0,'#525252');gradient.addColorStop(1,'#171717');ctx.fillStyle=gradient;ctx.fillRect(x,y,size,size);
-  ctx.translate(x+size/2,y+size/2);ctx.strokeStyle='#b8b8b8';ctx.fillStyle='#2c2c2c';ctx.lineWidth=size*.055;ctx.lineCap='round';ctx.lineJoin='round';
-  if(style==='female'){ctx.fillStyle='#202020';ctx.beginPath();ctx.arc(-size*.08,-size*.18,size*.19,Math.PI*.82,Math.PI*2.18);ctx.lineTo(size*.11,size*.18);ctx.lineTo(-size*.27,size*.18);ctx.closePath();ctx.fill();ctx.fillStyle='#343434';}else{ctx.fillStyle='#1d1d1d';ctx.beginPath();ctx.arc(-size*.08,-size*.25,size*.13,Math.PI,Math.PI*2);ctx.fill();ctx.fillStyle='#2c2c2c';}
-  ctx.beginPath();ctx.arc(-size*.08,-size*.2,size*.12,0,Math.PI*2);ctx.fill();ctx.stroke();
-  ctx.beginPath();ctx.moveTo(-size*.08,-size*.07);ctx.lineTo(-size*.13,size*.22);ctx.moveTo(-size*.09,0);ctx.lineTo(size*.13,size*.09);ctx.moveTo(-size*.11,size*.2);ctx.lineTo(-size*.28,size*.37);ctx.moveTo(-size*.1,size*.2);ctx.lineTo(size*.08,size*.39);ctx.stroke();
-  ctx.rotate(-.35);ctx.fillStyle='#111';ctx.beginPath();ctx.ellipse(size*.08,size*.1,size*.24,size*.13,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#c5c5c5';ctx.stroke();ctx.beginPath();ctx.moveTo(size*.24,size*.06);ctx.lineTo(size*.47,-size*.03);ctx.stroke();
-  ctx.restore();
-}
-
 function imagePlacement(image,x,y,w,h,zoom,offsetX,offsetY) {
   const scale=Math.max(w/image.width,h/image.height)*zoom;
   const dw=image.width*scale,dh=image.height*scale;
@@ -296,13 +288,49 @@ function imagePlacement(image,x,y,w,h,zoom,offsetX,offsetY) {
 }
 function drawPhoto(ctx,x,y,size) {
   const sourceImage=photoImage||defaultAvatarImages[defaultAvatarStyle];
-  if (!sourceImage) return drawDefaultAvatar(ctx,x,y,size,defaultAvatarStyle);
+  if (!sourceImage) return;
   const p=imagePlacement(sourceImage,x,y,size,size,photoImage?photoZoom:1,photoImage?photoOffsetX:0,photoImage?photoOffsetY:0);
   ctx.save();ctx.beginPath();ctx.arc(x+size/2,y+size/2,size/2,0,Math.PI*2);ctx.clip();ctx.drawImage(sourceImage,p.dx,p.dy,p.dw,p.dh);ctx.restore();
 }
 
-function preloadDefaultAvatars(){
-  Object.entries(DEFAULT_AVATAR_URLS).forEach(([style,url])=>{const image=new Image();image.crossOrigin='anonymous';image.onload=()=>{defaultAvatarImages[style]=image;renderBothReviews();};image.onerror=()=>console.warn(`Nie udało się wczytać avatara: ${style}`);image.src=url;});
+const avatarLoads = {};
+function avatarReady() {
+  return Boolean(photoImage || defaultAvatarImages[defaultAvatarStyle]);
+}
+function updateAvatarStatus() {
+  const ready = avatarReady();
+  const failed = avatarLoads[defaultAvatarStyle] === 'failed';
+  const button = $('send-button');
+  button.disabled = !ready || (button.dataset.state || 'idle') !== 'idle';
+  $('avatar-status').textContent = ready ? '' : failed
+    ? 'Nie udało się wczytać awatara. Spróbuj ponownie lub dodaj własne zdjęcie.'
+    : 'Wczytuję awatar…';
+  $('avatar-retry').hidden = ready || !failed;
+  $('avatar-retry').style.display = ready || !failed ? 'none' : '';
+}
+function preloadDefaultAvatars() {
+  for (const [style, url] of Object.entries(DEFAULT_AVATAR_URLS)) {
+    if (defaultAvatarImages[style] || avatarLoads[style] === 'loading') continue;
+    avatarLoads[style] = 'loading';
+    const image = new Image();
+    const timer = setTimeout(fail, 15000);
+    function fail() {
+      clearTimeout(timer);
+      image.onload = image.onerror = null;
+      avatarLoads[style] = 'failed';
+      updateAvatarStatus();
+    }
+    image.onerror = fail;
+    image.onload = () => {
+      clearTimeout(timer);
+      defaultAvatarImages[style] = image;
+      renderBothReviews();
+      updateAvatarStatus();
+    };
+    image.src = avatarLoads[style + 'attempt'] ? url + '?retry=' + Date.now() : url;
+    avatarLoads[style + 'attempt'] = true;
+  }
+  updateAvatarStatus();
 }
 function drawCropEditor() {
   const canvas=$('crop-canvas'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#111';ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -341,7 +369,7 @@ function renderBothReviews(){return{light:renderReviewTheme('light',$('output-li
 function safeReviewFilePart(value,fallback){return String(value||'').replace(/[<>:"/\\|?*\u0000-\u001F]/g,'').replace(/\s+/g,' ').trim().replace(/[. ]+$/g,'').slice(0,80)||fallback;}
 function reviewFileName(variant='jasna'){const product=safeReviewFilePart($('product').value,'PRODUKT').toLocaleUpperCase('pl-PL');const name=safeReviewFilePart($('name').value,'Klient');const color=variant==='ciemna'?'Ciemna':'Jasna';return `${product} - ${name} - ${color}.png`;}
 function triggerPngDownload(canvas,fileName){const link=document.createElement('a');link.download=fileName;link.href=canvas.toDataURL('image/png');link.click();}
-function downloadPngs(){const rendered=renderBothReviews();triggerPngDownload(rendered.light,reviewFileName('jasna'));triggerPngDownload(rendered.dark,reviewFileName('ciemna'));setStatus('Rozpoczęto pobieranie jasnej i ciemnej wersji PNG. Przeglądarka może poprosić o zgodę na wiele plików.');}
+function downloadPngs(){if(!avatarReady())return updateAvatarStatus();const rendered=renderBothReviews();triggerPngDownload(rendered.light,reviewFileName('jasna'));triggerPngDownload(rendered.dark,reviewFileName('ciemna'));setStatus('Rozpoczęto pobieranie jasnej i ciemnej wersji PNG. Przeglądarka może poprosić o zgodę na wiele plików.');}
 
 function validateForm() {
   if (!$('product').value) return 'Wybierz produkt lub usługę z listy.';
@@ -356,6 +384,7 @@ function validateForm() {
 }
 
 async function sendReview() {
+  if (!avatarReady()) return updateAvatarStatus();
   const error=validateForm();if(error)return setStatus(error,true);
   const url=endpoint();if(!url)return setStatus('Brakuje adresu wdrożenia Google Apps Script.',true);
   const last=Number(localStorage.getItem(COOLDOWN_STORAGE_KEY)||0);if(Date.now()-last<60000)return setStatus('Opinia była przed chwilą wysyłana. Odczekaj minutę przed kolejną próbą.',true);
@@ -374,9 +403,9 @@ async function sendReview() {
 
 function loadPhoto(event) {
   const file=event.target.files?.[0];if(!file)return;if(!/^image\/(png|jpeg|webp)$/i.test(file.type))return setStatus('Wybierz plik PNG, JPG albo WebP.',true);if(file.size>8*1024*1024)return setStatus('Zdjęcie wejściowe może mieć maksymalnie 8 MB.',true);
-  const image=new Image();image.onload=()=>{photoImage=image;photoZoom=1;photoOffsetX=0;photoOffsetY=0;$('zoom').value='1';$('zoom-value').textContent='100%';$('avatar-fallback-controls').hidden=true;$('crop-shell').classList.add('open');$('crop-settings').hidden=false;$('remove-photo').hidden=false;drawCropEditor();renderBothReviews();URL.revokeObjectURL(image.src);};image.src=URL.createObjectURL(file);
+  const image=new Image();image.onload=()=>{photoImage=image;photoZoom=1;photoOffsetX=0;photoOffsetY=0;$('zoom').value='1';$('zoom-value').textContent='100%';$('avatar-fallback-controls').hidden=true;$('crop-shell').classList.add('open');$('crop-settings').hidden=false;$('remove-photo').hidden=false;drawCropEditor();renderBothReviews();updateAvatarStatus();URL.revokeObjectURL(image.src);};image.onerror=()=>{URL.revokeObjectURL(image.src);setStatus('Nie udało się wczytać zdjęcia. Wybierz inny plik.',true);};image.src=URL.createObjectURL(file);
 }
-function removePhoto(){photoImage=null;photoZoom=1;photoOffsetX=0;photoOffsetY=0;$('photo').value='';$('avatar-fallback-controls').hidden=false;$('crop-shell').classList.remove('open');$('crop-settings').hidden=true;$('remove-photo').hidden=true;renderBothReviews();}
+function removePhoto(){photoImage=null;photoZoom=1;photoOffsetX=0;photoOffsetY=0;$('photo').value='';$('avatar-fallback-controls').hidden=false;$('crop-shell').classList.remove('open');$('crop-settings').hidden=true;$('remove-photo').hidden=true;renderBothReviews();updateAvatarStatus();}
 function centerPhoto(){if(!photoImage)return;photoOffsetX=0;photoOffsetY=0;drawCropEditor();renderBothReviews();}
 
 function startDrag(event){if(!photoImage)return;dragState={x:event.clientX,y:event.clientY};$('crop-canvas').classList.add('dragging');$('crop-canvas').setPointerCapture?.(event.pointerId);}
@@ -387,7 +416,7 @@ $('photo').addEventListener('change',loadPhoto);$('zoom').addEventListener('inpu
 $('crop-canvas').addEventListener('pointerdown',startDrag);$('crop-canvas').addEventListener('pointermove',moveDrag);$('crop-canvas').addEventListener('pointerup',endDrag);$('crop-canvas').addEventListener('pointercancel',endDrag);
 $('review').addEventListener('input',()=>{$('counter').textContent=`${$('review').value.length} / 400`;renderBothReviews();});
 $('name').addEventListener('input',renderBothReviews);$('product').addEventListener('change',()=>{updateReviewGuidance();renderBothReviews();});
-document.querySelectorAll('input[name="default-avatar"]').forEach(input=>input.addEventListener('change',event=>{defaultAvatarStyle=event.target.value;renderBothReviews();}));
+document.querySelectorAll('input[name="default-avatar"]').forEach(input=>input.addEventListener('change',event=>{defaultAvatarStyle=event.target.value;renderBothReviews();updateAvatarStatus();}));
 buildStars();setRating(5);renderBothReviews();preloadDefaultAvatars();loadProducts();
 </script>
 </body>
