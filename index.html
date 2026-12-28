@@ -66,11 +66,7 @@
   .counter-row:has(> .counter:only-child) { justify-content: flex-end; }
   .review-text-column, .review-image-column { display: grid; align-content: start; gap: 12px; min-width: 0; }
   .review-text-column textarea { min-height: 132px; }
-  .review-photo-editor { padding-top: 21px; gap: 8px; }
-  .review-photo-editor .crop-center-action { display: none; margin: 0; }
-  .review-photo-editor:has(#crop-settings:not([hidden])) { padding-top: 0; }
-  .review-photo-editor:has(#crop-settings:not([hidden])) .crop-center-action { display: flex; }
-  .review-photo-editor .crop-center-action { height: 34px; }
+  .review-photo-editor { padding-top: 42px; gap: 8px; }
   .review-rating-inline { margin-top: 12px; }
 </style>
 <style>
@@ -113,7 +109,7 @@
           
 
           <div class="review-photo photo-area review-photo-editor">
-            <div class="crop-center-action" aria-hidden="true"></div><div class="crop-shell open" id="crop-shell"><canvas class="crop-canvas" id="crop-canvas" width="340" height="340" aria-label="Edytor kadru zdjęcia"></canvas></div>
+            <div class="crop-shell open" id="crop-shell"><canvas class="crop-canvas" id="crop-canvas" width="340" height="340" aria-label="Edytor kadru zdjęcia"></canvas></div>
             <div class="crop-settings" id="crop-settings" hidden><label for="zoom">Powiększenie: <span id="zoom-value">100%</span></label><input id="zoom" type="range" min="1" max="3" step="0.01" value="1"><div class="crop-help">Przeciągnij zdjęcie palcem lub myszą, aby ustawić kadr.</div></div></div>
           </div>
         </div>
