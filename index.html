@@ -97,7 +97,7 @@
     <form id="review-form" novalidate>
       <input class="honeypot" id="website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="grid">
-        <div class="field wide"><label for="product">Produkt lub usługa</label><select id="product" aria-describedby="product-source" required><option value="" selected disabled>Wybierz produkt lub usługę</option><option>Najlepsze Polskie Riffy</option><option>Gitarowe Ćwiczenia</option><option>Teoria Muzyki</option><option>Bicia Akordowe</option><option>Schematy skal na gryfie</option><option>Schematy tonacji na gryfie</option><option>Interwały na gryfie „w pigułce”</option><option>20 Zagrywek Blues-Moll</option><option>Świąteczne Opracowania na gitarę</option></select><div class="crop-help" id="product-source">Lista aktualizuje się automatycznie z pliku umieszczonego na GitHubie.</div></div>
+        <div class="field wide" id="product-field"><label for="product">Produkt lub usługa</label><select id="product" aria-describedby="product-source" required><option value="" selected disabled>Wybierz produkt lub usługę</option><option>Najlepsze Polskie Riffy</option><option>Gitarowe Ćwiczenia</option><option>Teoria Muzyki</option><option>Bicia Akordowe</option><option>Schematy skal na gryfie</option><option>Schematy tonacji na gryfie</option><option>Interwały na gryfie „w pigułce”</option><option>20 Zagrywek Blues-Moll</option><option>Świąteczne Opracowania na gitarę</option></select><div class="crop-help" id="product-source">Lista aktualizuje się automatycznie z pliku umieszczonego na GitHubie.</div></div>
         <div class="review-details wide">
           <div class="review-text-column">
             <div class="field"><label for="name">Imię lub podpis</label><input id="name" maxlength="40" autocomplete="name" placeholder="np. Jan Kowalski" required></div>
@@ -259,13 +259,12 @@ function notifyGpsReceipt(submissionId, product) {
 }
 
 
+const linkedProductSlug = productSlug(new URLSearchParams(window.location.search).get('produkt'));
+
 function applyProductFromUrl(products) {
-  const requested = new URLSearchParams(window.location.search).get('produkt');
-  if (!requested) return;
-  const requestedSlug = productSlug(requested);
-  const product = products.find(item => productSlug(item) === requestedSlug);
-  if (!product) return;
-  $('product').value = product;
+  const product = linkedProductSlug && products.find(item => productSlug(item) === linkedProductSlug);
+  if (product) $('product').value = product;
+  $('product-field').hidden = Boolean(product);
 }
 
 function setProductOptions(products) {
