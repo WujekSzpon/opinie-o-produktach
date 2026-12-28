@@ -30,9 +30,8 @@
   .review-details .field-title,
   .review-photo > label { line-height: 16px; }
   .review-avatars { align-self: end; }
-  .review-photo-editor { grid-column: 2; }
+
   .review-photo-editor:not(:has(.crop-shell.open)) { display: none; }
-  @media(max-width:520px) { .review-photo-editor { grid-column: 1; } }
   .photo-choice-row { display: flex; gap: 5px; }
   .photo-choice-row > .file-button {
     flex: 1 1 0;
@@ -50,7 +49,14 @@
   .photo-choice-row .avatar-choice label { padding: 0 3px; gap: 3px; text-align: center; }
   .review-rating-inline { margin-top: 10px; }
   .photo-choice-row > #remove-photo[hidden] { display: none; }
-  .review-photo-editor { display: grid; justify-items: center; gap: 6px; }
+  .review-image-column > .review-photo-editor {
+    display: grid;
+    grid-column: 1 / -1;
+    justify-items: center;
+    align-items: start;
+    width: 100%;
+    gap: 6px;
+  }
   .review-photo-editor .crop-shell { width: min(112px, 100%); margin: 0 auto; }
   .review-photo-editor .crop-canvas { width: 100%; height: auto; }
   .review-photo-editor .crop-settings { width: min(240px, 100%); text-align: center; }
