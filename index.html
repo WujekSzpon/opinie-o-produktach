@@ -160,7 +160,7 @@ const REVIEW_TEMPLATES = Object.freeze([
 
 const $ = id => document.getElementById(id);
 
-const calibration = Object.freeze({groupX:-9,cardX:172,cardY:63,cardW:815,cardH:430,cardRadius:28,avatarX:72,avatarY:182,avatarSize:199,avatarHalo:18,contentX:325,nameY:124,nameSize:37,productX:325,productY:163,productSize:34,reviewY:225,reviewWidth:610,reviewHeight:224,reviewMaxFont:47,reviewMinFont:20,lineHeight:124,starsX:601,starsY:462,starsW:340,starsH:72,starsRadius:20,starSize:67,glow:165});
+const calibration = Object.freeze({groupX:-9,cardX:172,cardY:63,cardW:815,cardH:430,cardRadius:28,avatarX:72,avatarY:182,avatarSize:199,avatarHalo:18,contentX:325,nameY:124,nameSize:37,productX:325,productY:163,productSize:34,reviewY:225,reviewWidth:610,reviewHeight:224,reviewMaxFont:47,lineHeight:124,starsX:601,starsY:462,starsW:340,starsH:72,starsRadius:20,starSize:67,glow:165});
 
 function getTemplate(id){return REVIEW_TEMPLATES.find(template=>template.id===id)||REVIEW_TEMPLATES[0];}
 
@@ -397,13 +397,46 @@ function drawCropEditor() {
   else drawPhoto(ctx,0,0,canvas.width);
 }
 
-function wrapText(ctx,text,maxWidth) {
-  const words=String(text).trim().split(/\s+/).filter(Boolean),lines=[];let line='';
-  words.forEach(word=>{const test=line?`${line} ${word}`:word;if(ctx.measureText(test).width<=maxWidth||!line)line=test;else{lines.push(line);line=word;}});if(line)lines.push(line);return lines;
+function wrapText(ctx, text, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const word of text.trim().split(/\s+/).filter(Boolean)) {
+    const candidate = line ? line + ' ' + word : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      line = candidate;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = '';
+    if (ctx.measureText(word).width <= maxWidth) {
+      line = word;
+      continue;
+    }
+    const letters = typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter('pl').segment(word), part => part.segment)
+      : Array.from(word);
+    for (const letter of letters) {
+      if (line && ctx.measureText(line + letter).width > maxWidth) {
+        lines.push(line);
+        line = '';
+      }
+      line += letter;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
 }
-function fitReviewText(ctx,text,maxWidth,maxHeight,maxFont,minFont,lineRatio) {
-  for(let size=maxFont;size>=minFont;size--){ctx.font=`600 ${size}px 'Open Sans',Arial,sans-serif`;const lines=wrapText(ctx,text,maxWidth),lineHeight=size*lineRatio;if(lines.length*lineHeight<=maxHeight)return{size,lines,lineHeight};}
-  ctx.font=`600 ${minFont}px 'Open Sans',Arial,sans-serif`;return{size:minFont,lines:wrapText(ctx,text,maxWidth),lineHeight:minFont*lineRatio};
+function fitReviewText(ctx, text, maxWidth, maxHeight, maxFont, lineRatio) {
+  for (let size = maxFont; size >= 1; size--) {
+    ctx.font = `600 ${size}px 'Open Sans',Arial,sans-serif`;
+    const lines = wrapText(ctx, text, maxWidth);
+    const lineHeight = size * lineRatio;
+    if (lines.length * lineHeight <= maxHeight &&
+        lines.every(line => ctx.measureText(line).width <= maxWidth)) {
+      return {size, lines, lineHeight};
+    }
+  }
+  return {size: 1, lines: [], lineHeight: lineRatio};
 }
 
 function renderReviewTemplate(templateId,canvas,thumbnail=false) {
@@ -416,7 +449,7 @@ function renderReviewTemplate(templateId,canvas,thumbnail=false) {
   const name=$('name').value.trim()||'Twój podpis',product=$('product').value,review=$('review').value.trim()||'Tutaj pojawi się Twoja opinia o produkcie.';
   ctx.fillStyle=template.text;ctx.font=`800 ${c.nameSize}px 'Open Sans',Arial,sans-serif`;ctx.fillText(name,contentX,c.nameY);
   let productSize=c.productSize;while(productSize>18){ctx.font=`800 ${productSize}px 'Open Sans',Arial,sans-serif`;if(productX+ctx.measureText(product).width<=cardX+c.cardW-28)break;productSize--;}ctx.fillStyle=dark?template.accent:'#555f63';ctx.fillText(product,productX,c.productY);
-  ctx.fillStyle=template.text;const fitted=fitReviewText(ctx,review,c.reviewWidth,c.reviewHeight,c.reviewMaxFont,c.reviewMinFont,c.lineHeight/100);ctx.font=`600 ${fitted.size}px 'Open Sans',Arial,sans-serif`;fitted.lines.forEach((line,index)=>ctx.fillText(line,contentX,c.reviewY+index*fitted.lineHeight));
+  ctx.fillStyle=template.text;const fitted=fitReviewText(ctx,review,c.reviewWidth,c.reviewHeight,c.reviewMaxFont,c.lineHeight/100);ctx.font=`600 ${fitted.size}px 'Open Sans',Arial,sans-serif`;fitted.lines.forEach((line,index)=>ctx.fillText(line,contentX,c.reviewY+index*fitted.lineHeight));
   ctx.save();ctx.shadowColor=dark?template.accent:'rgba(0,0,0,.15)';ctx.shadowBlur=(dark?18:8)*glow;ctx.fillStyle=template.stars;roundedRect(ctx,starsX,c.starsY,c.starsW,c.starsH,c.starsRadius);ctx.fill();ctx.strokeStyle=template.accent;ctx.lineWidth=4;ctx.stroke();ctx.restore();
   const step = Math.min(c.starSize, (c.starsW - 16) / 5);
   const radius = Math.min(step * 0.46, (c.starsH - 12) / 2);
