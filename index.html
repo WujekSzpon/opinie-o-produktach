@@ -18,6 +18,15 @@
   .review-photo .avatar-choice input { width: auto; margin: 0; }
   .review-photo .file-button { width: 100%; }
   @media (max-width: 520px) { .review-details { grid-template-columns: minmax(0, 1fr); } }
+  .review-identity .stars { min-height: var(--control-height); align-items: center; }
+  .review-photo #avatar-fallback-controls { width: 100%; }
+  .review-photo .avatar-choice { margin-bottom: 0; }
+  .review-identity .field > label,
+  .review-identity .field-title,
+  .review-photo > label { line-height: 16px; }
+  @media (min-width: 521px) {
+    .review-photo { padding-top: calc(16px + 5px + var(--control-height) + 12px); }
+  }
 </style>
 <style>
 .workspace{display:block}.form-column{min-width:0}.form-column>.panel{margin:0}.avatar-choice{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.avatar-choice label{display:flex;align-items:center;gap:6px;border:1px solid #383838;border-radius:7px;background:#111;padding:7px 10px;color:#bbb;font-size:10.5px;font-weight:700;cursor:pointer}.avatar-choice input{accent-color:#ffcc00}.action.primary{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dual-preview{display:grid;grid-template-columns:1fr 1fr;gap:10px}.preview-variant{min-width:0}.preview-variant-title{font-size:11px;color:#aaa;font-weight:800;margin:0 0 6px;text-transform:uppercase;letter-spacing:.08em}
@@ -47,11 +56,11 @@
 
         <div class="field review-photo">
           <label for="photo">Zdjęcie <span class="optional">(opcjonalnie)</span></label>
-          <div id="avatar-fallback-controls">
-          <div class="avatar-choice" role="group" aria-label="Domyślny awatar, jeśli nie dodasz zdjęcia"><label><input type="radio" name="default-avatar" value="male" checked> Męski</label><label><input type="radio" name="default-avatar" value="female"> Żeński</label></div></div>
           <div class="photo-area">
             <input id="photo" type="file" accept="image/png,image/jpeg,image/webp" hidden>
             <button class="file-button" type="button" onclick="document.getElementById('photo').click()">WYBIERZ ZDJĘCIE</button>
+          <div id="avatar-fallback-controls">
+          <div class="avatar-choice" role="group" aria-label="Domyślny awatar, jeśli nie dodasz zdjęcia"><label><input type="radio" name="default-avatar" value="male" checked> Avatar męski</label><label><input type="radio" name="default-avatar" value="female"> Avatar damski</label></div></div>
             <button class="file-button" id="remove-photo" type="button" onclick="removePhoto()" hidden>USUŃ ZDJĘCIE</button>
             <div class="crop-shell" id="crop-shell"><canvas class="crop-canvas" id="crop-canvas" width="340" height="340" aria-label="Edytor kadru zdjęcia"></canvas></div>
             <div class="crop-settings" id="crop-settings" hidden><label for="zoom">Powiększenie: <span id="zoom-value">100%</span></label><input id="zoom" type="range" min="1" max="3" step="0.01" value="1"><div class="crop-help">Przeciągnij zdjęcie palcem lub myszą, aby ustawić twarz. Suwak pozwala zmienić powiększenie.</div><div class="crop-actions"><button class="small-button" type="button" onclick="centerPhoto()">WYCENTRUJ ZDJĘCIE</button></div></div>
