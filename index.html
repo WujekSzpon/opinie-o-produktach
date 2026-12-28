@@ -101,7 +101,7 @@
         <div class="review-details wide">
           <div class="review-text-column">
             <div class="field"><label for="name">Imię lub podpis</label><input id="name" maxlength="40" autocomplete="name" placeholder="np. Jan Kowalski" required></div>
-            <div class="field"><label for="review">Krótka opinia</label><textarea id="review" maxlength="400" placeholder="Napisz swoją opinię…" required></textarea><div id="review-guidance" style="margin:4px 0 8px;color:#aaa;font-size:12px;line-height:1.45;">Napisz, co dał Ci ten produkt i komu byś go polecił. Najlepiej w 200 znakach.</div><div class="field review-rating review-rating-inline"><span class="field-title">Ocena produktu</span><div class="stars" id="stars" role="radiogroup" aria-label="Ocena od 1 do 5 gwiazdek"></div></div><div class="counter-row"><span class="counter" id="counter">0 / 400</span></div></div>
+            <div class="field"><label for="review">Krótka opinia</label><textarea id="review" maxlength="400" placeholder="Napisz swoją opinię…" required></textarea><div id="review-guidance" style="margin:4px 0 8px;color:#aaa;font-size:12px;line-height:1.45;">Napisz, co dał Ci ten produkt i komu byś go polecił. Najlepiej w nie więcej niż 100 znakach.</div><div class="field review-rating review-rating-inline"><span class="field-title">Ocena produktu</span><div class="stars" id="stars" role="radiogroup" aria-label="Ocena od 1 do 5 gwiazdek"></div></div><div class="counter-row"><span class="counter" id="counter">0 / 400</span></div></div>
           </div>
           <div class="review-image-column">
             <div class="field review-photo"><label for="photo">Zdjęcie lub avatar <span class="optional">(opcjonalnie)</span></label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp" hidden><div class="photo-choice-row"><button class="file-button" type="button" onclick="document.getElementById('photo').click()">Wybierz zdjęcie</button><button class="file-button" id="remove-photo" type="button" onclick="removePhoto()" hidden>Usuń zdjęcie</button><div id="avatar-fallback-controls">
@@ -439,7 +439,22 @@ function fitReviewText(ctx, text, maxWidth, maxHeight, maxFont, lineRatio) {
 }
 
 function renderReviewTemplate(templateId,canvas,thumbnail=false) {
-  const template=getTemplate(templateId),ctx=canvas.getContext('2d'),c=calibration,dark=template.theme==='dark',glow=c.glow/100,shiftX=c.groupX||0;ctx.clearRect(0,0,canvas.width,canvas.height);
+  const reviewInput = $('review').value.trim();
+  const base = calibration;
+  const expand = Array.from(reviewInput).length > 150;
+  const measure = canvas.getContext('2d');
+  let largeText = null;
+  let extraHeight = 0;
+  if (expand) {
+    measure.font = `600 ${base.reviewMaxFont}px 'Open Sans',Arial,sans-serif`;
+    const lines = wrapText(measure, reviewInput, base.reviewWidth);
+    const lineHeight = base.reviewMaxFont * base.lineHeight / 100;
+    largeText = {size: base.reviewMaxFont, lines, lineHeight};
+    extraHeight = Math.max(0, Math.ceil(lines.length * lineHeight - base.reviewHeight));
+  }
+  const height = 576 + extraHeight;
+  if (canvas.height !== height) canvas.height = height;
+  const template=getTemplate(templateId),ctx=canvas.getContext('2d'),c={...base,cardH:base.cardH+extraHeight,starsY:base.starsY+extraHeight},dark=template.theme==='dark',glow=c.glow/100,shiftX=c.groupX||0;ctx.clearRect(0,0,canvas.width,canvas.height);
   const cardX=c.cardX+shiftX,avatarX=c.avatarX+shiftX,contentX=c.contentX+shiftX,productX=c.productX+shiftX,starsX=c.starsX+shiftX;
   const cardGradient=ctx.createLinearGradient(cardX,c.cardY,cardX+c.cardW,c.cardY+c.cardH);cardGradient.addColorStop(0,template.bg[0]);cardGradient.addColorStop(1,template.bg[1]);
   ctx.save();ctx.shadowColor=dark?template.accent:'rgba(0,0,0,.25)';ctx.shadowBlur=(dark?24:14)*glow;ctx.fillStyle=cardGradient;roundedRect(ctx,cardX,c.cardY,c.cardW,c.cardH,c.cardRadius);ctx.fill();ctx.strokeStyle=template.accent;ctx.lineWidth=4;ctx.stroke();ctx.restore();
@@ -448,7 +463,7 @@ function renderReviewTemplate(templateId,canvas,thumbnail=false) {
   const name=$('name').value.trim()||'Twój podpis',product=$('product').value,review=$('review').value.trim()||'Tutaj pojawi się Twoja opinia o produkcie.';
   ctx.fillStyle=template.text;ctx.font=`800 ${c.nameSize}px 'Open Sans',Arial,sans-serif`;ctx.fillText(name,contentX,c.nameY);
   let productSize=c.productSize;while(productSize>18){ctx.font=`800 ${productSize}px 'Open Sans',Arial,sans-serif`;if(productX+ctx.measureText(product).width<=cardX+c.cardW-28)break;productSize--;}ctx.fillStyle=dark?template.accent:'#555f63';ctx.fillText(product,productX,c.productY);
-  ctx.fillStyle=template.text;const fitted=fitReviewText(ctx,review,c.reviewWidth,c.reviewHeight,c.reviewMaxFont,c.lineHeight/100);ctx.font=`600 ${fitted.size}px 'Open Sans',Arial,sans-serif`;fitted.lines.forEach((line,index)=>ctx.fillText(line,contentX,c.reviewY+index*fitted.lineHeight));
+  ctx.fillStyle=template.text;const fitted=largeText || fitReviewText(ctx,review,c.reviewWidth,c.reviewHeight,c.reviewMaxFont,c.lineHeight/100);ctx.font=`600 ${fitted.size}px 'Open Sans',Arial,sans-serif`;fitted.lines.forEach((line,index)=>ctx.fillText(line,contentX,c.reviewY+index*fitted.lineHeight));
   ctx.save();ctx.shadowColor=dark?template.accent:'rgba(0,0,0,.15)';ctx.shadowBlur=(dark?18:8)*glow;ctx.fillStyle=template.stars;roundedRect(ctx,starsX,c.starsY,c.starsW,c.starsH,c.starsRadius);ctx.fill();ctx.strokeStyle=template.accent;ctx.lineWidth=4;ctx.stroke();ctx.restore();
   const step = Math.min(c.starSize, (c.starsW - 16) / 5);
   const radius = Math.min(step * 0.46, (c.starsH - 12) / 2);
