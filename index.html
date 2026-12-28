@@ -415,7 +415,15 @@ function endDrag(){dragState=null;$('crop-canvas').classList.remove('dragging');
 $('photo').addEventListener('change',loadPhoto);$('zoom').addEventListener('input',event=>{photoZoom=Number(event.target.value);$('zoom-value').textContent=`${Math.round(photoZoom*100)}%`;drawCropEditor();renderBothReviews();});
 $('crop-canvas').addEventListener('pointerdown',startDrag);$('crop-canvas').addEventListener('pointermove',moveDrag);$('crop-canvas').addEventListener('pointerup',endDrag);$('crop-canvas').addEventListener('pointercancel',endDrag);
 $('review').addEventListener('input',()=>{$('counter').textContent=`${$('review').value.length} / 400`;renderBothReviews();});
-$('name').addEventListener('input',renderBothReviews);$('product').addEventListener('change',()=>{updateReviewGuidance();renderBothReviews();});
+$('name').addEventListener('input',renderBothReviews);$('product').addEventListener('change', () => {
+  const url = new URL(window.location.href);
+  const slug = productSlug($('product').value);
+  if (slug) url.searchParams.set('produkt', slug);
+  else url.searchParams.delete('produkt');
+  history.replaceState(history.state, '', url.href);
+  updateReviewGuidance();
+  renderBothReviews();
+});
 document.querySelectorAll('input[name="default-avatar"]').forEach(input=>input.addEventListener('change',event=>{defaultAvatarStyle=event.target.value;renderBothReviews();updateAvatarStatus();}));
 buildStars();setRating(5);renderBothReviews();preloadDefaultAvatars();loadProducts();
 </script>
