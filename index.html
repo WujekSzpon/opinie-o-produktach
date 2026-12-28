@@ -63,7 +63,16 @@
 </style>
 <style>
 .workspace{display:block}.form-column{min-width:0}.form-column>.panel{margin:0}.avatar-choice{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.avatar-choice label{display:flex;align-items:center;gap:6px;border:1px solid #383838;border-radius:7px;background:#111;padding:7px 10px;color:#bbb;font-size:10.5px;font-weight:700;cursor:pointer}.avatar-choice input{accent-color:#ffcc00}.action.primary{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dual-preview{display:grid;grid-template-columns:1fr 1fr;gap:10px}.preview-variant{min-width:0}.preview-variant-title{font-size:11px;color:#aaa;font-weight:800;margin:0 0 6px;text-transform:uppercase;letter-spacing:.08em}
-@media(max-width:720px){.top{flex-wrap:wrap}.top>div:last-child{width:100%}.dual-preview{grid-template-columns:1fr}}
+@media(max-width:720px){
+  .top{flex-wrap:nowrap;align-items:center;gap:10px}
+  .top-badge{width:54px;height:46px}
+  .top>div:last-child{min-width:0}
+  .top h1{font-size:clamp(20px,5.5vw,28px);line-height:1.15}
+  .dual-preview{grid-template-columns:1fr}
+  .dual-preview .preview-variant-dark,.dual-preview .preview-variant-title{display:none}
+  .consent-block .check{font-size:12px;line-height:1.45;gap:8px}
+  .consent-block .consent-title{font-size:11px;line-height:1.35;letter-spacing:.025em}
+}
 </style>
 </head>
 <body>
@@ -71,7 +80,7 @@
 <main class="page">
   <header class="top">
     <div class="top-badge"><img src="https://raw.githubusercontent.com/WujekSzpon/najlepsze-polskie-riffy/main/branding/LOGO%20-%20W%20SZPONACH%20GITARY%20BLANK.png" alt="Logo W Szponach Gitary"></div>
-    <div><h1>Dodaj opinię o produkcie</h1><p class="lead">Przygotuj gotową grafikę PNG i wyślij ją bezpośrednio do W Szponach Gitary.</p></div>
+    <div><h1>Dodaj opinię o produkcie</h1></div>
   </header>
 
   <div class="workspace">
@@ -96,7 +105,7 @@
             <div class="crop-settings" id="crop-settings" hidden><label for="zoom">Powiększenie: <span id="zoom-value">100%</span></label><input id="zoom" type="range" min="1" max="3" step="0.01" value="1"><div class="crop-help">Przeciągnij zdjęcie palcem lub myszą, aby ustawić twarz. Suwak pozwala zmienić powiększenie.</div><div class="crop-actions"><button class="small-button" type="button" onclick="centerPhoto()">WYCENTRUJ ZDJĘCIE</button></div></div></div>
           </div>
         </div>
-        <div class="field wide"><div class="preview-wrap"><div class="preview-title">Podgląd jasnej i ciemnej wersji opinii</div><div class="dual-preview"><div class="preview-variant"><div class="preview-variant-title">Wersja jasna</div><div class="preview-surface"><canvas id="output-light" width="1024" height="576" aria-label="Jasna wersja wygenerowanej opinii"></canvas></div></div><div class="preview-variant"><div class="preview-variant-title">Wersja ciemna</div><div class="preview-surface"><canvas id="output-dark" width="1024" height="576" aria-label="Ciemna wersja wygenerowanej opinii"></canvas></div></div></div></div></div>
+        <div class="field wide"><div class="preview-wrap"><div class="preview-title">Podgląd opinii</div><div class="dual-preview"><div class="preview-variant"><div class="preview-variant-title">Wersja jasna</div><div class="preview-surface"><canvas id="output-light" width="1024" height="576" aria-label="Jasna wersja wygenerowanej opinii"></canvas></div></div><div class="preview-variant preview-variant-dark"><div class="preview-variant-title">Wersja ciemna</div><div class="preview-surface"><canvas id="output-dark" width="1024" height="576" aria-label="Ciemna wersja wygenerowanej opinii"></canvas></div></div></div></div></div>
 
         <div class="consent-block wide"><div class="consent-title">Zgoda na przyjęcie i obsługę opinii</div><label class="check"><input id="data-consent" type="checkbox" required><span>Potwierdzam, że zapoznałem(-am) się z informacją o przetwarzaniu danych i zgadzam się na wykorzystanie podanych danych w celu odebrania oraz obsługi mojej opinii. <b>(wymagane)</b></span></label></div>
         <div class="consent-block wide"><div class="consent-title">Zgoda na publikację opinii</div><label class="check"><input id="publication-consent" type="checkbox"><span>Zgadzam się na nieodpłatne opublikowanie opinii, podpisu i przesłanego zdjęcia w materiałach dotyczących wybranego produktu, na stronie internetowej i w mediach społecznościowych. Wiem, że mogę wycofać tę zgodę. <b>(dobrowolne)</b></span></label></div>
@@ -109,7 +118,6 @@
         <div class="privacy wide"><strong>Informacja o prywatności:</strong> administratorem danych jest Tomasz Czerniuk, kontakt: tomaszczerniuk@gmail.com. Dane zostaną użyte do przyjęcia opinii, kontaktu w jej sprawie oraz — wyłącznie po zaznaczeniu dobrowolnej zgody — do publikacji. Formularz przekazuje dane przez Google Apps Script i usługę pocztową Google. Masz prawo dostępu, poprawienia i usunięcia danych, ograniczenia przetwarzania, wycofania zgody oraz złożenia skargi do Prezesa UODO. Wycofanie zgody nie wpływa na zgodność wcześniejszego przetwarzania.</div>
       </div>
       <div class="status" id="status" role="status" aria-live="polite"></div>
-      <div class="note">Zdjęcie nie jest wymagane. Jeśli go nie dodasz, grafika otrzyma wybrany avatar gitarzysty. Jasna i ciemna wersja PNG powstają automatycznie i zostają wysłane razem z opinią.</div>
     </form>
   </section>
   </div>
