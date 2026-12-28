@@ -101,7 +101,7 @@
         <div class="review-details wide">
           <div class="review-text-column">
             <div class="field"><label for="name">Imię lub podpis</label><input id="name" maxlength="40" autocomplete="name" placeholder="np. Jan Kowalski" required></div>
-            <div class="field"><label for="review">Krótka opinia</label><textarea id="review" maxlength="400" placeholder="Napisz swoją opinię…" required></textarea><div id="review-guidance" style="margin:4px 0 8px;color:#aaa;font-size:12px;line-height:1.45;">Możesz polecić produkt innym gitarzystom lub powiedzieć mi, co warto w nim poprawić.</div><div class="review-length-hint"><span class="length-suggestion">Dla najlepszej czytelności sugerujemy nie więcej niż 200 znaków.</span></div><div class="field review-rating review-rating-inline"><span class="field-title">Ocena produktu</span><div class="stars" id="stars" role="radiogroup" aria-label="Ocena od 1 do 5 gwiazdek"></div></div><div class="counter-row"><span class="counter" id="counter">0 / 400</span></div></div>
+            <div class="field"><label for="review">Krótka opinia</label><textarea id="review" maxlength="400" placeholder="Napisz swoją opinię…" required></textarea><div id="review-guidance" style="margin:4px 0 8px;color:#aaa;font-size:12px;line-height:1.45;">Napisz, co dał Ci ten produkt i komu byś go polecił. Najlepiej w 200 znakach.</div><div class="field review-rating review-rating-inline"><span class="field-title">Ocena produktu</span><div class="stars" id="stars" role="radiogroup" aria-label="Ocena od 1 do 5 gwiazdek"></div></div><div class="counter-row"><span class="counter" id="counter">0 / 400</span></div></div>
           </div>
           <div class="review-image-column">
             <div class="field review-photo"><label for="photo">Zdjęcie lub avatar <span class="optional">(opcjonalnie)</span></label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp" hidden><div class="photo-choice-row"><button class="file-button" type="button" onclick="document.getElementById('photo').click()">Wybierz zdjęcie</button><button class="file-button" id="remove-photo" type="button" onclick="removePhoto()" hidden>Usuń zdjęcie</button><div id="avatar-fallback-controls">
@@ -258,12 +258,6 @@ function notifyGpsReceipt(submissionId, product) {
   window.addEventListener('message', ack);
 }
 
-function updateReviewGuidance() {
-  const gpsProducts = ['gitarowy-gps-aplikacja', 'gitarowy-gps-e-book'];
-  $('review-guidance').textContent = gpsProducts.includes(productSlug($('product').value))
-    ? 'Najbardziej pomocna opinia to konkretny przykład z Twojego grania. Napisz, nad czym pracujesz i jak Gitarowy GPS Ci w tym pomaga. Co dzięki niemu lepiej rozumiesz lub potrafisz zagrać? Podziel się swoim doświadczeniem z innymi gitarzystami.'
-    : 'Możesz polecić produkt innym gitarzystom lub powiedzieć mi, co warto w nim poprawić.';
-}
 
 function applyProductFromUrl(products) {
   const requested = new URLSearchParams(window.location.search).get('produkt');
@@ -291,7 +285,7 @@ function setProductOptions(products) {
   }));
   select.value = clean.includes(current) ? current : '';
   applyProductFromUrl(clean);
-  updateReviewGuidance();
+  
   renderBothReviews();
 }
 
@@ -532,7 +526,7 @@ $('name').addEventListener('input',renderBothReviews);$('product').addEventListe
   if (slug) url.searchParams.set('produkt', slug);
   else url.searchParams.delete('produkt');
   history.replaceState(history.state, '', url.href);
-  updateReviewGuidance();
+  
   renderBothReviews();
 });
 document.querySelectorAll('input[name="default-avatar"]').forEach(input=>input.addEventListener('change',event=>{defaultAvatarStyle=event.target.value;renderBothReviews();updateAvatarStatus();}));
